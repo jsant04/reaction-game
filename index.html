@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reaction Timer 3D</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>⚡ Reaction Timer</h1>
+            <p class="subtitle">Test your reaction speed with an immersive 3D experience</p>
+        </header>
+        
+        <div class="game-container">
+            <div class="scene-container">
+                <div id="canvas-container"></div>
+                <div class="overlay" id="overlay">
+                    <div class="state-message fade-in" id="state-message">
+                        Click "Start" to begin
+                    </div>
+                    <div class="instructions" id="instructions">
+                        When the green shape appears, click as fast as you can!
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="controls">
+            <button class="btn-primary" id="start-btn">Start</button>
+            <button class="btn-secondary" id="reset-btn">Reset Stats</button>
+        </div>
+        
+        <div class="stats-container">
+            <div class="stat-card">
+                <div class="stat-label">Attempts</div>
+                <div class="stat-value" id="attempts">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Best Time</div>
+                <div class="stat-value">
+                    <span id="best-time">--</span>
+                    <span class="stat-unit" id="best-unit" style="display: none;">ms</span>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Average Time</div>
+                <div class="stat-value">
+                    <span id="avg-time">--</span>
+                    <span class="stat-unit" id="avg-unit" style="display: none;">ms</span>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <footer>
+        <p>Built with Three.js • Reaction Timer Portfolio Project</p>
+    </footer>
+    <script src="script.js"></script>
+</body>
+</html>
