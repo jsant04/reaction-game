@@ -1,451 +1,438 @@
 
-        // Game States
-        const STATE = {
-            IDLE: 'idle',
-            WAITING: 'waiting',
-            STIMULUS: 'stimulus',
-            RESULT: 'result',
-            FALSE_START: 'false_start'
-        };
-        
-        // Main Game Class
-        class ReactionGame {
-            constructor() {
-                this.state = STATE.IDLE;
-                this.attempts = [];
-                this.stimulusTime = null;
-                this.timeoutId = null;
-                
-                // Three.js components
-                this.scene = null;
-                this.camera = null;
-                this.renderer = null;
-                this.currentShape = null;
-                this.ambientLight = null;
-                this.pointLight = null;
-                this.animationId = null;
-                
-                this.init();
-            }
-            
-            init() {
-                this.setupThreeJS();
-                this.setupEventListeners();
-                this.updateUI();
-                this.animate();
-            }
-            
-            setupThreeJS() {
-                const container = document.getElementById('canvas-container');
-                
-                // Create scene
-                this.scene = new THREE.Scene();
-                this.scene.background = new THREE.Color(0x1E293B);
-                
-                // Setup camera
-                this.camera = new THREE.PerspectiveCamera(
-                    75,
-                    container.clientWidth / container.clientHeight,
-                    0.1,
-                    1000
-                );
-                this.camera.position.z = 5;
-                
-                // Create renderer
-                this.renderer = new THREE.WebGLRenderer({ antialias: true });
-                this.renderer.setSize(container.clientWidth, container.clientHeight);
-                this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-                container.appendChild(this.renderer.domElement);
-                
-                // Add lighting
-                this.ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
-                this.scene.add(this.ambientLight);
-                
-                this.pointLight = new THREE.PointLight(0xffffff, 1);
-                this.pointLight.position.set(5, 5, 5);
-                this.scene.add(this.pointLight);
-                
-                // Handle window resize
-                window.addEventListener('resize', () => this.onWindowResize());
-            }
-            
-            onWindowResize() {
-                const container = document.getElementById('canvas-container');
-                if (!container || !this.camera || !this.renderer) return;
-                
-                this.camera.aspect = container.clientWidth / container.clientHeight;
-                this.camera.updateProjectionMatrix();
-                this.renderer.setSize(container.clientWidth, container.clientHeight);
-            }
-            
-            setupEventListeners() {
-                const startBtn = document.getElementById('start-btn');
-                const resetBtn = document.getElementById('reset-btn');
-                const container = document.getElementById('canvas-container');
-                
-                if (startBtn) startBtn.addEventListener('click', () => this.start());
-                if (resetBtn) resetBtn.addEventListener('click', () => this.resetStats());
-                if (container) container.addEventListener('click', () => this.handleClick());
-            }
-            
-            createShape(type, color) {
-                // Remove existing shape
-                if (this.currentShape) {
-                    this.scene.remove(this.currentShape);
-                    if (this.currentShape.geometry) this.currentShape.geometry.dispose();
-                    if (this.currentShape.material) this.currentShape.material.dispose();
-                    this.currentShape = null;
-                }
-                
-                let geometry;
-                const material = new THREE.MeshPhongMaterial({ 
-                    color: color,
-                    shininess: 100,
-                    specular: 0x444444
-                });
-                
-                // Create different shapes for different states
-                switch(type) {
-                    case 'torus':
-                        geometry = new THREE.TorusGeometry(1, 0.4, 16, 100);
-                        break;
-                    case 'sphere':
-                        geometry = new THREE.SphereGeometry(1.2, 32, 32);
-                        break;
-                    case 'cube':
-                        geometry = new THREE.BoxGeometry(2, 2, 2);
-                        break;
-                    case 'octahedron':
-                        geometry = new THREE.OctahedronGeometry(1.5);
-                        break;
-                    case 'dodecahedron':
-                        geometry = new THREE.DodecahedronGeometry(1.3);
-                        break;
-                    default:
-                        geometry = new THREE.TorusKnotGeometry(1, 0.3, 100, 16);
-                }
-                
-                this.currentShape = new THREE.Mesh(geometry, material);
-                this.currentShape.scale.set(0.01, 0.01, 0.01);
-                this.scene.add(this.currentShape);
-                
-                // Animate entry
-                this.animateShapeEntry();
-            }
-            
-            animateShapeEntry() {
-                if (!this.currentShape) return;
-                
-                const targetScale = 1;
-                const duration = 300;
-                const startTime = Date.now();
-                
-                const animateScale = () => {
-                    if (!this.currentShape) return;
-                    
-                    const elapsed = Date.now() - startTime;
-                    const progress = Math.min(elapsed / duration, 1);
-                    const eased = 1 - Math.pow(1 - progress, 3);
-                    
-                    this.currentShape.scale.set(eased, eased, eased);
-                    
-                    if (progress < 1) {
-                        requestAnimationFrame(animateScale);
-                    }
-                };
-                
-                animateScale();
-            }
-            
-            animate() {
-                this.animationId = requestAnimationFrame(() => this.animate());
-                
-                if (this.currentShape) {
-                    const time = Date.now() * 0.001;
-                    
-                    switch(this.state) {
-                        case STATE.WAITING:
-                            // Slow, calming rotation
-                            this.currentShape.rotation.x = time * 0.3;
-                            this.currentShape.rotation.y = time * 0.2;
-                            break;
-                            
-                        case STATE.STIMULUS:
-                            // Fast, attention-grabbing animation
-                            this.currentShape.rotation.x = time * 2;
-                            this.currentShape.rotation.y = time * 1.5;
-                            this.currentShape.rotation.z = time * 1.8;
-                            const pulse = 1 + Math.sin(time * 4) * 0.15;
-                            this.currentShape.scale.set(pulse, pulse, pulse);
-                            break;
-                            
-                        case STATE.RESULT:
-                            // Gentle floating
-                            this.currentShape.rotation.y = time * 0.5;
-                            this.currentShape.position.y = Math.sin(time * 2) * 0.2;
-                            break;
-                            
-                        case STATE.FALSE_START:
-                            // Wobble effect
-                            this.currentShape.rotation.x = Math.sin(time * 8) * 0.3;
-                            this.currentShape.rotation.z = Math.cos(time * 8) * 0.3;
-                            break;
-                    }
-                }
-                
-                if (this.renderer && this.scene && this.camera) {
-                    this.renderer.render(this.scene, this.camera);
-                }
-            }
-            
-            start() {
-                // Only allow start from idle, result, or false start states
-                if (this.state !== STATE.IDLE && 
-                    this.state !== STATE.RESULT && 
-                    this.state !== STATE.FALSE_START) {
-                    return;
-                }
-                
-                this.state = STATE.WAITING;
-                this.updateUI();
-                
-                // Create waiting shape (amber torus)
-                this.createShape('torus', 0xF59E0B);
-                
-                // Random delay between 1-5 seconds
-                const delay = 1000 + Math.random() * 4000;
-                
-                this.timeoutId = setTimeout(() => {
-                    this.showStimulus();
-                }, delay);
-            }
-            
-            showStimulus() {
-                this.state = STATE.STIMULUS;
-                this.stimulusTime = performance.now();
-                this.updateUI();
-                
-                // Create stimulus shape (bright green dodecahedron)
-                this.createShape('dodecahedron', 0x10B981);
-                
-                // Enhance lighting for emphasis
-                this.pointLight.color.setHex(0x10B981);
-                this.pointLight.intensity = 1.5;
-            }
-            
-            handleClick() {
-                if (this.state === STATE.WAITING) {
-                    // False start detected
-                    this.falseStart();
-                } else if (this.state === STATE.STIMULUS) {
-                    // Valid reaction
-                    this.recordReaction();
-                }
-            }
-            
-            falseStart() {
-                clearTimeout(this.timeoutId);
-                this.state = STATE.FALSE_START;
-                this.updateUI();
-                
-                // Create error shape (red octahedron)
-                this.createShape('octahedron', 0xEF4444);
-                this.pointLight.color.setHex(0xEF4444);
-                this.pointLight.intensity = 1.5;
-                
-                // Auto-reset after 2 seconds
-                setTimeout(() => {
-                    this.state = STATE.IDLE;
-                    this.updateUI();
-                    this.resetLighting();
-                }, 2000);
-            }
-            
-            recordReaction() {
-                const reactionTime = Math.round(performance.now() - this.stimulusTime);
-                this.attempts.push(reactionTime);
-                
-                this.state = STATE.RESULT;
-                this.updateUI();
-                this.updateStats();
-                
-                // Create result shape (blue sphere)
-                this.createShape('sphere', 0x3B82F6);
-                this.resetLighting();
-                
-                // Show result for 2.5 seconds, then return to idle
-                setTimeout(() => {
-                    this.state = STATE.IDLE;
-                    this.updateUI();
-                }, 2500);
-            }
-            
-            resetLighting() {
-                if (this.pointLight) {
-                    this.pointLight.color.setHex(0xffffff);
-                    this.pointLight.intensity = 1;
-                }
-            }
-            
-            updateUI() {
-                const message = document.getElementById('state-message');
-                const instructions = document.getElementById('instructions');
-                const startBtn = document.getElementById('start-btn');
-                const container = document.getElementById('canvas-container');
-                
-                if (!message || !instructions || !startBtn || !container) return;
-                
-                // Reset classes
-                message.classList.remove('pulse');
-                container.classList.remove('clickable');
-                message.classList.add('fade-in');
-                
-                switch(this.state) {
-                    case STATE.IDLE:
-                        message.textContent = 'Click "Start" to begin';
-                        message.style.color = '#F1F5F9';
-                        instructions.textContent = 'When the green shape appears, click as fast as you can!';
-                        instructions.style.display = 'block';
-                        startBtn.disabled = false;
-                        startBtn.textContent = this.attempts.length > 0 ? 'Try Again' : 'Start';
-                        break;
-                        
-                    case STATE.WAITING:
-                        message.textContent = 'Get Ready...';
-                        message.style.color = '#F59E0B';
-                        instructions.textContent = 'Wait for the green signal';
-                        instructions.style.display = 'block';
-                        startBtn.disabled = true;
-                        container.classList.add('clickable');
-                        break;
-                        
-                    case STATE.STIMULUS:
-                        message.textContent = '🎯 CLICK NOW!';
-                        message.style.color = '#10B981';
-                        message.classList.add('pulse');
-                        instructions.style.display = 'none';
-                        startBtn.disabled = true;
-                        container.classList.add('clickable');
-                        break;
-                        
-                    case STATE.RESULT:
-                        const lastTime = this.attempts[this.attempts.length - 1];
-                        message.textContent = `${lastTime} ms`;
-                        message.style.color = '#3B82F6';
-                        instructions.textContent = this.getFeedback(lastTime);
-                        instructions.style.display = 'block';
-                        startBtn.disabled = false;
-                        startBtn.textContent = 'Try Again';
-                        break;
-                        
-                    case STATE.FALSE_START:
-                        message.textContent = '❌ Too Early!';
-                        message.style.color = '#EF4444';
-                        instructions.textContent = 'Wait for the green signal before clicking';
-                        instructions.style.display = 'block';
-                        startBtn.disabled = true;
-                        break;
-                }
-            }
-            
-            getFeedback(time) {
-                if (time < 180) return '🔥 Lightning fast! Elite reflexes!';
-                if (time < 220) return '⚡ Excellent reaction time!';
-                if (time < 260) return '👍 Great job! Very quick!';
-                if (time < 300) return '✓ Good reaction time';
-                if (time < 350) return '💪 Keep practicing!';
-                return '🎯 Try to react faster!';
-            }
-            
-            updateStats() {
-                const attemptsEl = document.getElementById('attempts');
-                const bestTimeEl = document.getElementById('best-time');
-                const bestUnitEl = document.getElementById('best-unit');
-                const avgTimeEl = document.getElementById('avg-time');
-                const avgUnitEl = document.getElementById('avg-unit');
-                
-                if (!attemptsEl || !bestTimeEl || !avgTimeEl) return;
-                
-                attemptsEl.textContent = this.attempts.length;
-                
-                if (this.attempts.length > 0) {
-                    // Calculate best time
-                    const best = Math.min(...this.attempts);
-                    bestTimeEl.textContent = best;
-                    if (bestUnitEl) bestUnitEl.style.display = 'inline';
-                    
-                    // Calculate average time
-                    const sum = this.attempts.reduce((a, b) => a + b, 0);
-                    const avg = Math.round(sum / this.attempts.length);
-                    avgTimeEl.textContent = avg;
-                    if (avgUnitEl) avgUnitEl.style.display = 'inline';
-                } else {
-                    bestTimeEl.textContent = '--';
-                    if (bestUnitEl) bestUnitEl.style.display = 'none';
-                    avgTimeEl.textContent = '--';
-                    if (avgUnitEl) avgUnitEl.style.display = 'none';
-                }
-            }
-            
-            resetStats() {
-                if (!confirm('Are you sure you want to reset all statistics?')) {
-                    return;
-                }
-                
-                this.attempts = [];
-                this.updateStats();
-                
-                // Clear the scene
-                if (this.currentShape) {
-                    this.scene.remove(this.currentShape);
-                    if (this.currentShape.geometry) this.currentShape.geometry.dispose();
-                    if (this.currentShape.material) this.currentShape.material.dispose();
-                    this.currentShape = null;
-                }
-                
-                this.state = STATE.IDLE;
-                this.updateUI();
-                this.resetLighting();
-            }
-            
-            cleanup() {
-                // Clean up Three.js resources
-                if (this.animationId) {
-                    cancelAnimationFrame(this.animationId);
-                }
-                
-                if (this.currentShape) {
-                    this.scene.remove(this.currentShape);
-                    if (this.currentShape.geometry) this.currentShape.geometry.dispose();
-                    if (this.currentShape.material) this.currentShape.material.dispose();
-                }
-                
-                if (this.renderer) {
-                    this.renderer.dispose();
-                }
-                
-                if (this.timeoutId) {
-                    clearTimeout(this.timeoutId);
-                }
-            }
-        }
-        
-        // Initialize the game
-        let game = null;
-        
-        try {
-            game = new ReactionGame();
-        } catch (error) {
-            console.error('Failed to initialize game:', error);
-            const container = document.getElementById('canvas-container');
-            if (container) {
-                container.innerHTML = '<div style="padding: 2rem; text-align: center; color: #EF4444;">Failed to initialize 3D graphics. Please ensure your browser supports WebGL.</div>';
-            }
-        }
-        
-        // Cleanup on page unload
-        window.addEventListener('beforeunload', () => {
-            if (game) {
-                game.cleanup();
-            }
-        });
+'use strict';
+
+// ========================
+// STATE MACHINE
+// ========================
+const STATES = { IDLE: 'idle', WAITING: 'waiting', READY: 'ready', RESULT: 'result', FALSE_START: 'false-start' };
+
+let currentState = STATES.IDLE;
+let waitTimer = null;
+let startTime = null;
+let lastResult = null;
+let attempts = [];
+let gameActive = false;
+
+// ========================
+// DOM REFS
+// ========================
+const canvasZone   = document.getElementById('canvas-zone');
+const stateOverlay = document.getElementById('state-overlay');
+const clickHint    = document.getElementById('click-hint');
+const btnStart     = document.getElementById('btn-start');
+const btnReset     = document.getElementById('btn-reset');
+const flashMsg     = document.getElementById('flash-msg');
+const historyList  = document.getElementById('history-list');
+const statAvg      = document.getElementById('stat-avg');
+const statBest     = document.getElementById('stat-best');
+const statWorst    = document.getElementById('stat-worst');
+const statCount    = document.getElementById('stat-count');
+
+// ========================
+// THREE.JS SETUP
+// ========================
+const canvas = document.getElementById('three-canvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x0F172A, 0.045);
+
+const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 100);
+camera.position.set(0, 0, 7);
+camera.lookAt(0, 0, 0);
+
+// Lights
+const ambient = new THREE.AmbientLight(0xffffff, 0.15);
+scene.add(ambient);
+
+const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+dirLight.position.set(5, 8, 5);
+dirLight.castShadow = true;
+scene.add(dirLight);
+
+const pointReady  = new THREE.PointLight(0x10B981, 0, 12);
+const pointWait   = new THREE.PointLight(0xF59E0B, 0, 12);
+const pointResult = new THREE.PointLight(0x3B82F6, 0, 12);
+const pointError  = new THREE.PointLight(0xEF4444, 0, 12);
+[pointReady, pointWait, pointResult, pointError].forEach(l => { l.position.set(0, 0, 3); scene.add(l); });
+
+// --- Central mesh group ---
+const meshGroup = new THREE.Group();
+scene.add(meshGroup);
+
+// Icosahedron
+const icoGeo = new THREE.IcosahedronGeometry(1.5, 1);
+const icoMat = new THREE.MeshStandardMaterial({
+  color: 0x1E293B,
+  metalness: 0.6,
+  roughness: 0.3,
+  wireframe: false,
+});
+const ico = new THREE.Mesh(icoGeo, icoMat);
+ico.castShadow = true;
+meshGroup.add(ico);
+
+// Wireframe overlay
+const wireMat = new THREE.MeshBasicMaterial({ color: 0x94A3B8, wireframe: true, transparent: true, opacity: 0.12 });
+const wire = new THREE.Mesh(new THREE.IcosahedronGeometry(1.52, 1), wireMat);
+meshGroup.add(wire);
+
+// Ring orbit
+const ringGeo = new THREE.TorusGeometry(2.4, 0.03, 8, 80);
+const ringMat = new THREE.MeshBasicMaterial({ color: 0x334155, transparent: true, opacity: 0.5 });
+const ring = new THREE.Mesh(ringGeo, ringMat);
+ring.rotation.x = Math.PI / 2.5;
+meshGroup.add(ring);
+
+// Particle field
+const particleCount = 180;
+const pPositions = new Float32Array(particleCount * 3);
+for (let i = 0; i < particleCount; i++) {
+  const r = 3.5 + Math.random() * 5;
+  const theta = Math.random() * Math.PI * 2;
+  const phi = Math.acos(2 * Math.random() - 1);
+  pPositions[i*3]   = r * Math.sin(phi) * Math.cos(theta);
+  pPositions[i*3+1] = r * Math.sin(phi) * Math.sin(theta);
+  pPositions[i*3+2] = r * Math.cos(phi);
+}
+const pGeo = new THREE.BufferGeometry();
+pGeo.setAttribute('position', new THREE.BufferAttribute(pPositions, 3));
+const pMat = new THREE.PointsMaterial({ color: 0x334155, size: 0.05 });
+const particles = new THREE.Points(pGeo, pMat);
+scene.add(particles);
+
+// ========================
+// VISUAL STATE TARGET
+// ========================
+let visualTarget = {
+  icoColor: new THREE.Color(0x1E293B),
+  emissiveColor: new THREE.Color(0x000000),
+  emissiveIntensity: 0,
+  wireOpacity: 0.12,
+  ringOpacity: 0.3,
+  scale: 1,
+  rotSpeed: 0.004,
+  ringColor: new THREE.Color(0x334155),
+};
+
+let visualCurrent = { ...visualTarget };
+
+function setVisualState(state) {
+  switch(state) {
+    case STATES.IDLE:
+      visualTarget = { icoColor: new THREE.Color(0x1E293B), emissiveColor: new THREE.Color(0x000000), emissiveIntensity: 0, wireOpacity: 0.12, ringOpacity: 0.3, scale: 1, rotSpeed: 0.004, ringColor: new THREE.Color(0x334155) };
+      setLights(0,0,0,0);
+      break;
+    case STATES.WAITING:
+      visualTarget = { icoColor: new THREE.Color(0x292416), emissiveColor: new THREE.Color(0xF59E0B), emissiveIntensity: 0.08, wireOpacity: 0.25, ringOpacity: 0.6, scale: 1.05, rotSpeed: 0.008, ringColor: new THREE.Color(0xF59E0B) };
+      setLights(0, 1.5, 0, 0);
+      break;
+    case STATES.READY:
+      visualTarget = { icoColor: new THREE.Color(0x0a1f14), emissiveColor: new THREE.Color(0x10B981), emissiveIntensity: 0.4, wireOpacity: 0.5, ringOpacity: 0.9, scale: 1.12, rotSpeed: 0.018, ringColor: new THREE.Color(0x10B981) };
+      setLights(2.5, 0, 0, 0);
+      break;
+    case STATES.RESULT:
+      visualTarget = { icoColor: new THREE.Color(0x0c1629), emissiveColor: new THREE.Color(0x3B82F6), emissiveIntensity: 0.3, wireOpacity: 0.35, ringOpacity: 0.7, scale: 0.95, rotSpeed: 0.003, ringColor: new THREE.Color(0x3B82F6) };
+      setLights(0, 0, 2, 0);
+      break;
+    case STATES.FALSE_START:
+      visualTarget = { icoColor: new THREE.Color(0x1a0606), emissiveColor: new THREE.Color(0xEF4444), emissiveIntensity: 0.5, wireOpacity: 0.5, ringOpacity: 0.9, scale: 0.88, rotSpeed: 0.022, ringColor: new THREE.Color(0xEF4444) };
+      setLights(0, 0, 0, 3);
+      break;
+  }
+}
+
+function setLights(r, w, b, e) {
+  pointReady.intensity  = r;
+  pointWait.intensity   = w;
+  pointResult.intensity = b;
+  pointError.intensity  = e;
+}
+
+// ========================
+// ANIMATION LOOP
+// ========================
+let clock = new THREE.Clock();
+let pulsePhase = 0;
+let shakeOffset = 0;
+let shakeDecay = 0;
+
+function lerp(a, b, t) { return a + (b - a) * t; }
+function lerpColor(c, target, t) { c.r = lerp(c.r, target.r, t); c.g = lerp(c.g, target.g, t); c.b = lerp(c.b, target.b, t); }
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = clock.getDelta();
+  const t = dt * 4;
+
+  pulsePhase += dt;
+
+  // Lerp visual props
+  lerpColor(icoMat.color, visualTarget.icoColor, t);
+  lerpColor(icoMat.emissive, visualTarget.emissiveColor, t);
+  icoMat.emissiveIntensity = lerp(icoMat.emissiveIntensity, visualTarget.emissiveIntensity, t);
+  wireMat.opacity = lerp(wireMat.opacity, visualTarget.wireOpacity, t);
+  ringMat.opacity = lerp(ringMat.opacity, visualTarget.ringOpacity, t);
+  lerpColor(ringMat.color, visualTarget.ringColor, t);
+
+  const targetScale = visualTarget.scale + Math.sin(pulsePhase * 1.8) * 0.02;
+  const curScale = meshGroup.scale.x;
+  const newScale = lerp(curScale, targetScale, t);
+  meshGroup.scale.setScalar(newScale);
+
+  // Rotation
+  meshGroup.rotation.y += visualTarget.rotSpeed;
+  meshGroup.rotation.x += visualTarget.rotSpeed * 0.4;
+  ring.rotation.z += 0.002;
+
+  // Shake on false start
+  if (shakeDecay > 0) {
+    shakeOffset = (Math.random() - 0.5) * 0.15 * shakeDecay;
+    meshGroup.position.x = shakeOffset;
+    shakeDecay -= dt * 3;
+    if (shakeDecay < 0) { shakeDecay = 0; meshGroup.position.x = 0; }
+  }
+
+  particles.rotation.y += 0.0005;
+
+  resizeRenderer();
+  renderer.render(scene, camera);
+}
+
+function resizeRenderer() {
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  if (canvas.width !== w || canvas.height !== h) {
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+}
+
+animate();
+
+// ========================
+// OVERLAY RENDER
+// ========================
+function renderOverlay() {
+  let html = '';
+  switch(currentState) {
+    case STATES.IDLE:
+      html = `<div class="state-label">Ready to Test?</div><div class="state-sub">Click start game to begin</div>`;
+      break;
+    case STATES.WAITING:
+      html = `<div class="state-label">Wait for it...</div><div class="state-sub">Don't click yet — false start!</div>`;
+      break;
+    case STATES.READY:
+      html = `<div class="state-label">CLICK NOW!</div><div class="state-sub">React as fast as possible</div>`;
+      break;
+    case STATES.RESULT:
+      const t = lastResult;
+      const badge = getPerfBadge(t);
+      html = `
+        <div class="state-label">Result</div>
+        <div class="result-time">${t}</div>
+        <div class="result-unit">milliseconds</div>
+        <div class="perf-badge show" style="background:${badge.bg};color:${badge.color}">${badge.label}</div>
+        <div class="state-sub" style="margin-top:12px">Click to try again</div>`;
+      break;
+    case STATES.FALSE_START:
+      html = `<div class="state-label" style="color:var(--error)">False Start!</div><div class="state-sub">You clicked too early — wait for green</div>`;
+      break;
+  }
+  stateOverlay.innerHTML = html;
+  canvasZone.className = 'canvas-zone state-' + currentState;
+}
+
+function getPerfBadge(ms) {
+  if (ms < 150) return { label: '⚡ Superhuman', bg: 'rgba(16,185,129,0.2)', color: '#10B981' };
+  if (ms < 200) return { label: '🔥 Elite',      bg: 'rgba(16,185,129,0.15)', color: '#10B981' };
+  if (ms < 250) return { label: '✨ Great',       bg: 'rgba(59,130,246,0.15)', color: '#3B82F6' };
+  if (ms < 320) return { label: '👍 Average',     bg: 'rgba(148,163,184,0.1)', color: '#94A3B8' };
+  return { label: '🐌 Slow',     bg: 'rgba(239,68,68,0.1)',  color: '#EF4444' };
+}
+
+// ========================
+// GAME LOGIC
+// ========================
+function setState(s) {
+  currentState = s;
+  setVisualState(s);
+  renderOverlay();
+  updateClickHint();
+  updateButtons();
+}
+
+function updateClickHint() {
+  if (currentState === STATES.IDLE) {
+    clickHint.textContent = 'Click Start Game to begin';
+    clickHint.style.display = 'block';
+  } else if (currentState === STATES.RESULT || currentState === STATES.FALSE_START) {
+    clickHint.textContent = 'Click anywhere to try again';
+    clickHint.style.display = 'block';
+  } else {
+    clickHint.style.display = 'none';
+  }
+}
+
+function updateButtons() {
+  const active = currentState !== STATES.IDLE;
+  btnStart.textContent = active ? 'Stop' : 'Start Game';
+  btnStart.style.background = active ? 'var(--error)' : 'var(--ready)';
+}
+
+function startGame() {
+  gameActive = true;
+  clearTimer();
+  startWaiting();
+}
+
+function stopGame() {
+  gameActive = false;
+  clearTimer();
+  startTime = null;
+  setState(STATES.IDLE);
+}
+
+function startWaiting() {
+  setState(STATES.WAITING);
+  const delay = 1000 + Math.random() * 4000;
+  waitTimer = setTimeout(() => {
+    if (currentState === STATES.WAITING) {
+      startTime = performance.now();
+      setState(STATES.READY);
+    }
+  }, delay);
+}
+
+function clearTimer() {
+  if (waitTimer) { clearTimeout(waitTimer); waitTimer = null; }
+}
+
+function handleClick() {
+  if (!gameActive) return;
+
+  if (currentState === STATES.WAITING) {
+    // False start
+    clearTimer();
+    shakeDecay = 1;
+    setState(STATES.FALSE_START);
+    showFlash('False Start! Wait for green');
+    setTimeout(() => { if (gameActive) startWaiting(); }, 1500);
+    return;
+  }
+
+  if (currentState === STATES.READY) {
+    const rt = Math.round(performance.now() - startTime);
+    lastResult = rt;
+    attempts.push(rt);
+    updateStats();
+    addHistory(rt);
+    setState(STATES.RESULT);
+    return;
+  }
+
+  if (currentState === STATES.RESULT || currentState === STATES.FALSE_START) {
+    startWaiting();
+    return;
+  }
+}
+
+function handleStart() {
+  if (gameActive) {
+    stopGame();
+  } else {
+    startGame();
+  }
+}
+
+function handleReset() {
+  stopGame();
+  attempts = [];
+  lastResult = null;
+  updateStats();
+  historyList.innerHTML = '<div class="history-empty">No attempts yet.</div>';
+}
+
+// ========================
+// STATS
+// ========================
+function updateStats() {
+  if (attempts.length === 0) {
+    statAvg.textContent = '—';
+    statBest.textContent = '—';
+    statWorst.textContent = '—';
+    statCount.textContent = '0';
+    return;
+  }
+  const avg = Math.round(attempts.reduce((a, b) => a + b, 0) / attempts.length);
+  const best = Math.min(...attempts);
+  const worst = Math.max(...attempts);
+  statAvg.textContent = avg + 'ms';
+  statBest.textContent = best + 'ms';
+  statWorst.textContent = worst + 'ms';
+  statCount.textContent = attempts.length;
+}
+
+// ========================
+// HISTORY
+// ========================
+const MAX_HISTORY = 20;
+
+function addHistory(ms) {
+  const all = [...attempts];
+  const maxVal = Math.max(...all, 500);
+  const minVal = Math.min(...all, 150);
+
+  // Rebuild list
+  if (all.length === 1) historyList.innerHTML = '';
+
+  const item = document.createElement('div');
+  item.className = 'history-item';
+
+  const pct = Math.min(100, Math.max(5, ((ms - minVal) / (maxVal - minVal + 1)) * 100));
+  const color = ms < 200 ? 'var(--ready)' : ms < 300 ? 'var(--result)' : ms < 400 ? 'var(--waiting)' : 'var(--error)';
+
+  item.innerHTML = `
+    <span class="history-num">#${all.length}</span>
+    <div class="history-bar-wrap"><div class="history-bar" style="width:${pct}%;background:${color}"></div></div>
+    <span class="history-ms" style="color:${color}">${ms}ms</span>`;
+
+  historyList.prepend(item);
+
+  // Trim old
+  const items = historyList.querySelectorAll('.history-item');
+  if (items.length > MAX_HISTORY) items[items.length - 1].remove();
+}
+
+// ========================
+// FLASH MESSAGE
+// ========================
+let flashTimer = null;
+function showFlash(msg) {
+  flashMsg.textContent = msg;
+  flashMsg.classList.add('show');
+  if (flashTimer) clearTimeout(flashTimer);
+  flashTimer = setTimeout(() => flashMsg.classList.remove('show'), 2000);
+}
+
+// ========================
+// EVENTS
+// ========================
+canvasZone.addEventListener('click', handleClick);
+canvasZone.addEventListener('touchend', (e) => { e.preventDefault(); handleClick(); }, { passive: false });
+btnStart.addEventListener('click', (e) => { e.stopPropagation(); handleStart(); });
+btnReset.addEventListener('click', (e) => { e.stopPropagation(); handleReset(); });
+
+document.addEventListener('keydown', (e) => {
+  if (e.code === 'Space' || e.code === 'Enter') {
+    e.preventDefault();
+    if (gameActive) handleClick();
+  }
+});
+
+// Init
+setState(STATES.IDLE);

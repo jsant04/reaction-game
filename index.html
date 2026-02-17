@@ -1,63 +1,101 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Reaction Timer 3D</title>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <link rel="stylesheet" href="styles.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>REFLEX — Reaction Timer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<link rel="stylesheet" href="styles.css">
 </head>
 <body>
-    <div class="container">
-        <header>
-            <h1>⚡ Reaction Timer</h1>
-            <p class="subtitle">Test your reaction speed with an immersive 3D experience</p>
-        </header>
-        
-        <div class="game-container">
-            <div class="scene-container">
-                <div id="canvas-container"></div>
-                <div class="overlay" id="overlay">
-                    <div class="state-message fade-in" id="state-message">
-                        Click "Start" to begin
-                    </div>
-                    <div class="instructions" id="instructions">
-                        When the green shape appears, click as fast as you can!
-                    </div>
-                </div>
-            </div>
-        </div>
-        
-        <div class="controls">
-            <button class="btn-primary" id="start-btn">Start</button>
-            <button class="btn-secondary" id="reset-btn">Reset Stats</button>
-        </div>
-        
-        <div class="stats-container">
-            <div class="stat-card">
-                <div class="stat-label">Attempts</div>
-                <div class="stat-value" id="attempts">0</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-label">Best Time</div>
-                <div class="stat-value">
-                    <span id="best-time">--</span>
-                    <span class="stat-unit" id="best-unit" style="display: none;">ms</span>
-                </div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-label">Average Time</div>
-                <div class="stat-value">
-                    <span id="avg-time">--</span>
-                    <span class="stat-unit" id="avg-unit" style="display: none;">ms</span>
-                </div>
-            </div>
-        </div>
+<div class="app">
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo">REF<span>LEX</span></div>
+    <div class="header-badge">Reaction Timer v1.0</div>
+  </header>
+
+  <!-- MAIN -->
+  <main>
+
+    <!-- CANVAS ZONE -->
+    <div class="canvas-zone state-idle" id="canvas-zone">
+      <canvas id="three-canvas"></canvas>
+
+      <div class="state-overlay" id="state-overlay">
+        <!-- content injected by JS -->
+      </div>
+
+      <div class="click-hint" id="click-hint">Click or tap to begin</div>
     </div>
-    
-    <footer>
-        <p>Built with Three.js • Reaction Timer Portfolio Project</p>
-    </footer>
-    <script src="script.js"></script>
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+
+      <div class="sidebar-section">
+        <div class="section-title">Session Stats</div>
+        <div class="stats-grid">
+          <div class="stat-card highlight">
+            <div class="stat-val" id="stat-avg" style="color:var(--result)">—</div>
+            <div class="stat-label">Average</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-val" id="stat-best" style="color:var(--ready)">—</div>
+            <div class="stat-label">Best</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-val" id="stat-worst" style="color:var(--muted)">—</div>
+            <div class="stat-label">Worst</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-val" id="stat-count" style="color:var(--text)">0</div>
+            <div class="stat-label">Attempts</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sidebar-section" style="flex:1;">
+        <div class="section-title">History</div>
+        <div class="history-list" id="history-list">
+          <div class="history-empty">No attempts yet.</div>
+        </div>
+      </div>
+
+      <div class="sidebar-section">
+        <div class="section-title">Controls</div>
+        <div class="btn-group">
+          <button class="btn btn-primary" id="btn-start">Start Game</button>
+          <button class="btn btn-secondary" id="btn-reset">Reset Stats</button>
+        </div>
+      </div>
+
+      <div class="sidebar-section">
+        <div class="section-title">How to Play</div>
+        <ul class="instructions">
+          <li>Click Start Game to begin</li>
+          <li>Wait for the green signal</li>
+          <li>Click/tap as fast as possible</li>
+          <li>Don't click early — false start!</li>
+          <li>Repeat to improve your average</li>
+        </ul>
+      </div>
+
+    </aside>
+  </main>
+
+  <!-- FOOTER -->
+  <footer>
+    <span>Three.js · Vanilla JS · WebGL</span>
+    <span>Portfolio Project — 2025</span>
+  </footer>
+</div>
+
+<!-- FLASH MSG -->
+<div class="flash-msg" id="flash-msg"></div>
+
+<script src="script.js"></script>
 </body>
 </html>
