@@ -1,3 +1,4 @@
+
 'use strict';
 
 // ========================
@@ -220,7 +221,7 @@ function renderOverlay() {
   let html = '';
   switch(currentState) {
     case STATES.IDLE:
-      html = `<div class="state-label">Ready to Test?</div><div class="state-sub">Click start game to begin</div>`;
+      html = `<div class="state-label">Ready to Test?</div><div class="state-sub">Tap anywhere to begin</div>`;
       break;
     case STATES.WAITING:
       html = `<div class="state-label">Wait for it...</div><div class="state-sub">Don't click yet — false start!</div>`;
@@ -236,7 +237,7 @@ function renderOverlay() {
         <div class="result-time">${t}</div>
         <div class="result-unit">milliseconds</div>
         <div class="perf-badge show" style="background:${badge.bg};color:${badge.color}">${badge.label}</div>
-        <div class="state-sub" style="margin-top:12px">Click to try again</div>`;
+        <div class="state-sub" style="margin-top:12px">Tap to restart</div>`;
       break;
     case STATES.FALSE_START:
       html = `<div class="state-label" style="color:var(--error)">False Start!</div><div class="state-sub">You clicked too early — wait for green</div>`;
@@ -267,10 +268,10 @@ function setState(s) {
 
 function updateClickHint() {
   if (currentState === STATES.IDLE) {
-    clickHint.textContent = 'Click Start Game to begin';
+    clickHint.textContent = 'Tap or click anywhere to start';
     clickHint.style.display = 'block';
   } else if (currentState === STATES.RESULT || currentState === STATES.FALSE_START) {
-    clickHint.textContent = 'Click anywhere to try again';
+    clickHint.textContent = 'Tap or click anywhere to restart';
     clickHint.style.display = 'block';
   } else {
     clickHint.style.display = 'none';
@@ -312,6 +313,12 @@ function clearTimer() {
 }
 
 function handleClick() {
+  // Allow tap to start game when idle
+  if (currentState === STATES.IDLE) {
+    startGame();
+    return;
+  }
+
   if (!gameActive) return;
 
   if (currentState === STATES.WAITING) {
